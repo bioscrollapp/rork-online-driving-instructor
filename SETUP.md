@@ -5,9 +5,15 @@ The app is plain Expo. Builds run on Expo's cloud (EAS), so you don't need a Mac
 ## One-time setup
 
 1. **Expo account** — sign up free at expo.dev.
-2. **Firebase console** (project `the-online-driving-instructor`):
-   - Authentication → Sign-in method → enable **Apple**.
-   - Firestore Database → Rules → paste `expo/firestore.rules` → Publish.
+2. **Firebase console** — [console.firebase.google.com](https://console.firebase.google.com),
+   project `the-online-driving-instructor`:
+   - **Apple sign-in:** Build → Authentication (click *Get started* if shown) →
+     **Sign-in method** tab → **Add new provider** → **Apple** → switch
+     **Enable** on → **Save**. Leave the other boxes empty (only needed for
+     Android/web).
+   - **Database rules:** Build → Firestore Database → **Rules** tab → delete
+     everything, paste the contents of `expo/firestore.rules` → **Publish**.
+     This makes sure each learner can only see and delete their own data.
 3. **Apple Developer** (once you're back in):
    - Identifiers → the App ID `com.onlinedrivinginstructor.app` gets the
      **Sign in with Apple** capability (EAS can create this for you on first build).
