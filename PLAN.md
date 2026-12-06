@@ -127,8 +127,8 @@ A mobile app that makes learning for the UK theory test feel less like homework 
 
 ## Next up
 - [x] Expand the question bank beyond the starter 5 (now 65 across 9 categories)
-- [ ] Persist session XP into the global total
-- [ ] Persist streak + XP with AsyncStorage
+- [x] Persist session XP into the global total
+- [x] Persist streak + XP with AsyncStorage (ProgressProvider: XP, streak, 30-day calendar, stats, badges, level-up + streak-lost triggers)
 - [x] Video lessons list screen (Manoeuvres, Junctions, Theory Explained, Hazard Perception)
 - [x] Full mock test flow with timer and results
 - [x] Practise by category selection screen

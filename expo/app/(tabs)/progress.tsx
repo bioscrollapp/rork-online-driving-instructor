@@ -25,7 +25,9 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
+import { calcLevel } from "@/lib/levels";
 import { shareProgress } from "@/lib/share";
+import { dayKey, useProgress } from "@/providers/progress-provider";
 import { useRevision } from "@/providers/revision-provider";
 
 const SOPHIE_URL =
@@ -33,22 +35,12 @@ const SOPHIE_URL =
 
 type CategoryStat = { name: string; correct: number; total: number };
 
-const CATEGORY_STATS: CategoryStat[] = [
-  { name: "Road Signs", correct: 39, total: 50 },
-  { name: "Junctions", correct: 26, total: 40 },
-  { name: "Roundabouts", correct: 18, total: 28 },
-  { name: "Speed Limits", correct: 22, total: 26 },
-  { name: "Motorways", correct: 11, total: 22 },
-  { name: "Vehicle Safety", correct: 9, total: 18 },
-  { name: "Vulnerable Road Users", correct: 7, total: 16 },
-];
 
 type BadgeDef = {
   id: string;
   label: string;
   hint: string;
   icon: React.ReactNode;
-  unlocked: boolean;
 };
 
 const BADGES: BadgeDef[] = [
@@ -57,85 +49,75 @@ const BADGES: BadgeDef[] = [
     label: "First Test",
     hint: "Complete your first quiz",
     icon: <Sparkles color={Colors.black} size={22} strokeWidth={2.6} />,
-    unlocked: true,
   },
   {
     id: "streak-7",
     label: "7 Day Streak",
     hint: "Practise 7 days in a row",
     icon: <Flame color="#FF6A2C" size={22} strokeWidth={2.6} />,
-    unlocked: true,
   },
   {
     id: "100-q",
     label: "100 Questions",
     hint: "Answer 100 questions",
     icon: <Target color={Colors.black} size={22} strokeWidth={2.6} />,
-    unlocked: true,
   },
   {
     id: "mock-pass",
     label: "Mock Pass",
     hint: "Pass a full mock test",
     icon: <Trophy color={Colors.black} size={22} strokeWidth={2.6} />,
-    unlocked: false,
   },
 ];
 
-const TODAY = new Date();
-const DAYS_30: { date: Date; completed: boolean; isToday: boolean }[] =
-  Array.from({ length: 30 }, (_, i) => {
-    const d = new Date(TODAY);
-    d.setDate(TODAY.getDate() - (29 - i));
-    const idx = 29 - i;
-    const completedSet = new Set([
-      0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14, 16, 18, 20, 21, 23, 25, 26, 27, 28, 29,
-    ]);
-    return {
-      date: d,
-      completed: completedSet.has(i),
-      isToday: idx === 0,
-    };
+function buildLast30(activeDays: string[]) {
+  const active = new Set(activeDays);
+  const today = new Date();
+  return Array.from({ length: 30 }, (_, i) => {
+    const d = new Date(today);
+    d.setDate(today.getDate() - (29 - i));
+    return { date: d, completed: active.has(dayKey(d)), isToday: i === 29 };
   });
+}
 
 const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
 
-function calcLevel(xp: number): { level: number; title: string; into: number; span: number } {
-  const tiers = [
-    { at: 0, title: "Rookie" },
-    { at: 250, title: "Cadet" },
-    { at: 750, title: "Learner Driver" },
-    { at: 1500, title: "Confident Driver" },
-    { at: 2500, title: "Theory Pro" },
-    { at: 4000, title: "Test Ready" },
-  ];
-  let level = 1;
-  let lower = 0;
-  let upper = tiers[1].at;
-  let title = tiers[0].title;
-  for (let i = 0; i < tiers.length; i++) {
-    if (xp >= tiers[i].at) {
-      level = i + 1;
-      lower = tiers[i].at;
-      upper = tiers[i + 1]?.at ?? tiers[i].at + 1500;
-      title = tiers[i].title;
-    }
-  }
-  return { level, title, into: xp - lower, span: upper - lower };
-}
 
 export default function ProgressScreen() {
   const { wrongIds } = useRevision();
 
-  const xp = 1240;
-  const streak = 7;
-  const totalAnswered = 186;
-  const totalCorrect = 132;
-  const minutesLearning = 314;
+  const {
+    xp,
+    currentStreak: streak,
+    bestStreak,
+    totalAnswered,
+    totalCorrect,
+    secondsLearning,
+    activeDays,
+    categoryStats,
+    mocksTaken,
+    mocksPassed,
+  } = useProgress();
+  const minutesLearning = Math.floor(secondsLearning / 60);
+  const DAYS_30 = useMemo(() => buildLast30(activeDays), [activeDays]);
+  const CATEGORY_STATS = useMemo<CategoryStat[]>(
+    () =>
+      Object.entries(categoryStats)
+        .map(([name, v]) => ({ name, correct: v.correct, total: v.total }))
+        .filter((c) => c.total > 0)
+        .sort((a, b) => b.total - a.total),
+    [categoryStats],
+  );
+  const badgeUnlocked: Record<string, boolean> = {
+    "first-test": totalAnswered > 0 || mocksTaken > 0,
+    "streak-7": bestStreak >= 7,
+    "100-q": totalAnswered >= 100,
+    "mock-pass": mocksPassed > 0,
+  };
 
   const lvl = useMemo(() => calcLevel(xp), [xp]);
   const lvlPct = Math.min(1, lvl.into / lvl.span);
-  const accuracy = Math.round((totalCorrect / totalAnswered) * 100);
+  const accuracy = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
 
   const message = useMemo(() => {
     if (streak >= 7) return "A whole week on the trot — pure momentum!";
@@ -321,6 +303,11 @@ export default function ProgressScreen() {
 
           <Text style={styles.section}>CATEGORY PERFORMANCE</Text>
           <View style={styles.catCard}>
+            {CATEGORY_STATS.length === 0 ? (
+              <Text style={styles.catName} testID="cat-empty">
+                Answer a few questions and your strongest and weakest topics show up here.
+              </Text>
+            ) : null}
             {CATEGORY_STATS.map((c, i) => {
               const pct = Math.round((c.correct / c.total) * 100);
               const isStrong = pct >= 75;
@@ -386,7 +373,7 @@ export default function ProgressScreen() {
 
           <Text style={styles.section}>BADGES</Text>
           <View style={styles.badgesGrid}>
-            {BADGES.map((b) => (
+            {BADGES.map((def) => ({ ...def, unlocked: badgeUnlocked[def.id] ?? false })).map((b) => (
               <View
                 key={b.id}
                 style={[

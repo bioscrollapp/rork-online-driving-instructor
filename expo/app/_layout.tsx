@@ -8,6 +8,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "@/providers/auth-provider";
 import { MockResultsProvider } from "@/providers/mock-results-provider";
 import { PersonalisationProvider } from "@/providers/personalisation-provider";
+import { ProgressProvider } from "@/providers/progress-provider";
 import { RevisionProvider } from "@/providers/revision-provider";
 import { SettingsProvider } from "@/providers/settings-provider";
 
@@ -58,11 +59,13 @@ export default function RootLayout() {
           <AuthProvider>
             <SettingsProvider>
               <PersonalisationProvider>
-                <RevisionProvider>
-                  <MockResultsProvider>
-                    <RootLayoutNav />
-                  </MockResultsProvider>
-                </RevisionProvider>
+                <ProgressProvider>
+                  <RevisionProvider>
+                    <MockResultsProvider>
+                      <RootLayoutNav />
+                    </MockResultsProvider>
+                  </RevisionProvider>
+                </ProgressProvider>
               </PersonalisationProvider>
             </SettingsProvider>
           </AuthProvider>

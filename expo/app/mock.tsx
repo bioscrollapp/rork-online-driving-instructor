@@ -30,6 +30,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import questions, { type QuizQuestion } from "@/constants/questions";
 import { shareProgress } from "@/lib/share";
+import { useLevelUpModal } from "@/lib/use-level-up-modal";
+import { useProgress } from "@/providers/progress-provider";
 import { useRevision } from "@/providers/revision-provider";
 
 const ANNE_URL =
@@ -257,8 +259,34 @@ export default function MockScreen() {
       .sort((a, b) => b.pct - a.pct);
   }, [set, answers]);
 
-  const passed = score >= PASS_MARK;
+  // Same 86% bar as the real test (43/50) when a weak-questions mock is shorter.
+  const passMark =
+    total >= TARGET_LEN ? PASS_MARK : Math.ceil((total * PASS_MARK) / TARGET_LEN);
+  const passed = score >= passMark;
   const weakCount = wrongIds.length;
+
+  const { recordMock } = useProgress();
+  const [xpEarned, setXpEarned] = useState<number>(0);
+  const recordedRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (phase !== "results") {
+      recordedRef.current = false;
+      return;
+    }
+    if (recordedRef.current || total === 0) return;
+    recordedRef.current = true;
+    setXpEarned(
+      recordMock({
+        score,
+        total,
+        // Only a full-length mock counts as a real pass.
+        passed: passed && mode === "full",
+        seconds: timeUsed,
+        byCategory: breakdown,
+      }),
+    );
+  }, [phase, score, total, passed, mode, timeUsed, breakdown, recordMock]);
+  useLevelUpModal(phase === "results");
 
   if (phase === "intro") {
     return (
@@ -565,6 +593,9 @@ export default function MockScreen() {
 
   // Results
   const elapsed = formatTime(timeUsed);
+  const characterLine = passed
+    ? "Sophie: \u201cI knew you had it in you. Proud of you!\u201d"
+    : "Examiner Anne: \u201cHmph. Review your weak spots and try again.\u201d";
   return (
     <View style={styles.root} testID="mock-results">
       <Stack.Screen options={{ headerShown: false }} />
@@ -613,7 +644,7 @@ export default function MockScreen() {
             >
               {passed
                 ? "On a real DVSA day, you'd be walking out with a pass."
-                : `You need ${PASS_MARK} out of ${total} to pass. Don't sweat — let's review.`}
+                : `You need ${passMark} out of ${total} to pass. Don't sweat — let's review.`}
             </Text>
             <Text
               style={[
@@ -650,6 +681,11 @@ export default function MockScreen() {
                     {Math.round((score / Math.max(1, total)) * 100)}%
                   </Text>
                 </View>
+                {xpEarned > 0 ? (
+                  <View style={styles.scoreMetaPill} testID="mock-xp-earned">
+                    <Text style={styles.scoreMetaText}>+{xpEarned} XP</Text>
+                  </View>
+                ) : null}
               </View>
             </View>
           </View>
@@ -820,6 +856,31 @@ export default function MockScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.warmWhite, overflow: "hidden" },
+  mockQImageWrap: {
+    alignSelf: "center",
+    width: "70%",
+    aspectRatio: 1,
+    marginBottom: 18,
+    borderRadius: 18,
+    backgroundColor: Colors.warmWhite,
+    borderWidth: 2,
+    borderColor: Colors.black,
+    padding: 10,
+  },
+  mockQImage: { width: "100%", height: "100%" },
+  shareCta: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    marginTop: 12,
+    paddingVertical: 16,
+    borderRadius: 18,
+    backgroundColor: Colors.yellow,
+    borderWidth: 2.5,
+    borderColor: Colors.black,
+  },
+  shareCtaText: { fontSize: 16, fontWeight: "900", color: Colors.black },
   safe: { flex: 1 },
   bgBlobYellow: {
     position: "absolute",

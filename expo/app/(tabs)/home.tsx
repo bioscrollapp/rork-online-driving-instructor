@@ -14,7 +14,7 @@ import {
   X,
   Zap,
 } from "lucide-react-native";
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo } from "react";
 import {
   Image,
   Platform,
@@ -29,6 +29,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/providers/auth-provider";
 import { usePersonalisation } from "@/providers/personalisation-provider";
+import { useProgress } from "@/providers/progress-provider";
 import { useRevision } from "@/providers/revision-provider";
 
 const SOPHIE_URL =
@@ -93,10 +94,29 @@ export default function HomeScreen() {
   const { showSoftPrompt, dismissSoftPrompt } = useAuth();
   const { homeMessage, completed: personalisedReady } = usePersonalisation();
 
-  const streak = 7;
-  const xp = 1240;
-  const xpGoal = 1500;
-  const progressPct = useMemo(() => Math.min(1, xp / xpGoal), [xp, xpGoal]);
+  const {
+    xp,
+    currentStreak: streak,
+    level,
+    brokenStreak,
+    clearBrokenStreak,
+  } = useProgress();
+  const xpGoal = level.nextAt;
+  const progressPct = useMemo(
+    () => Math.min(1, level.into / Math.max(1, level.span)),
+    [level.into, level.span],
+  );
+
+  // Show the "streak lost" screen once when a streak has lapsed.
+  useEffect(() => {
+    if (brokenStreak < 2) return;
+    const lost = brokenStreak;
+    const t = setTimeout(() => {
+      clearBrokenStreak();
+      router.push({ pathname: "/streak-lost", params: { streak: String(lost) } });
+    }, 800);
+    return () => clearTimeout(t);
+  }, [brokenStreak, clearBrokenStreak]);
 
   const goPractice = useCallback(() => {
     console.log("[Home] Practice pressed");

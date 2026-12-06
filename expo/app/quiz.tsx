@@ -18,6 +18,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import allQuestions from "@/constants/questions";
+import { useLevelUpModal } from "@/lib/use-level-up-modal";
+import { XP_PER_CORRECT, useProgress } from "@/providers/progress-provider";
 import { useRevision } from "@/providers/revision-provider";
 
 const SOPHIE_URL =
@@ -201,6 +203,14 @@ export default function QuizScreen() {
   const isLast = index >= questions.length - 1;
   const done = index >= questions.length;
 
+  const { recordAnswer, recordStudyTime } = useProgress();
+  const sessionStart = useRef<number>(Date.now());
+  useEffect(() => {
+    if (!done) return;
+    recordStudyTime((Date.now() - sessionStart.current) / 1000);
+  }, [done, recordStudyTime]);
+  useLevelUpModal(done);
+
   const resetCardPosition = useCallback(() => {
     Animated.spring(pan, {
       toValue: { x: 0, y: 0 },
@@ -266,9 +276,10 @@ export default function QuizScreen() {
       setSelected(i);
       const correct = i === current.correctIndex;
       setAnswerState(correct ? "correct" : "wrong");
+      recordAnswer(correct, current.category);
       if (correct) {
         hapticSuccess();
-        setXp((v) => v + 10);
+        setXp((v) => v + XP_PER_CORRECT);
         setCorrectCount((v) => v + 1);
       } else {
         hapticError();
@@ -298,7 +309,7 @@ export default function QuizScreen() {
         }),
       ]).start();
     },
-    [answerState, current, cardScale, flashAnim],
+    [answerState, current, cardScale, flashAnim, recordAnswer],
   );
 
   const onNext = useCallback(() => {
@@ -350,6 +361,7 @@ export default function QuizScreen() {
     setAnswerState("idle");
     setXp(0);
     setCorrectCount(0);
+    sessionStart.current = Date.now();
   }, [pan]);
 
   const rotate = pan.x.interpolate({
