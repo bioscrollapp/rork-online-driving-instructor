@@ -15,6 +15,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
+import { PRIVACY_URL, TERMS_URL } from "@/constants/links";
+import { openLink } from "@/lib/links";
 import { useAuth } from "@/providers/auth-provider";
 
 const SOPHIE_URL =
@@ -276,7 +278,15 @@ export default function SignInScreen() {
           )}
 
           <Text style={styles.legal}>
-            By continuing you agree to our Terms & Privacy. We{"\u2019"}ll only use your account to sync progress and verify Premium.
+            By continuing you agree to our{" "}
+            <Text style={styles.legalLink} onPress={() => void openLink(TERMS_URL)}>
+              Terms
+            </Text>{" "}
+            and{" "}
+            <Text style={styles.legalLink} onPress={() => void openLink(PRIVACY_URL)}>
+              Privacy Policy
+            </Text>
+            . We{"\u2019"}ll only use your account to back up your results and verify Premium.
           </Text>
 
           <View style={{ height: 24 }} />
@@ -501,4 +511,5 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     paddingHorizontal: 12,
   },
+  legalLink: { textDecorationLine: "underline", fontWeight: "700" },
 });

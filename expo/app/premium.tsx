@@ -32,6 +32,8 @@ import {
   restorePremium,
   type PurchaseOutcome,
 } from "@/lib/purchases";
+import { APPLE_EULA_URL, PRIVACY_URL, TERMS_URL } from "@/constants/links";
+import { openLink } from "@/lib/links";
 
 const SOPHIE_URL =
   "https://r2-pub.rork.com/generated-images/eab16f78-a353-4d8f-90e5-8cf7be9db68b.png";
@@ -395,8 +397,21 @@ export default function PremiumScreen() {
           </Pressable>
 
           <Text style={styles.legal}>
-            Payment will be charged to your account at confirmation. No
-            recurring fees. Terms & Privacy apply.
+            One-off payment of £3.99, charged to your Apple ID at
+            confirmation. No subscription, no recurring fees. By purchasing you
+            agree to our{" "}
+            <Text style={styles.legalLink} onPress={() => void openLink(TERMS_URL)}>
+              Terms
+            </Text>
+            ,{" "}
+            <Text style={styles.legalLink} onPress={() => void openLink(APPLE_EULA_URL)}>
+              Apple{"\u2019"}s Standard EULA
+            </Text>{" "}
+            and{" "}
+            <Text style={styles.legalLink} onPress={() => void openLink(PRIVACY_URL)}>
+              Privacy Policy
+            </Text>
+            .
           </Text>
 
           <View style={{ height: 32 }} />
@@ -785,4 +800,5 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     paddingHorizontal: 12,
   },
+  legalLink: { textDecorationLine: "underline", fontWeight: "700" },
 });

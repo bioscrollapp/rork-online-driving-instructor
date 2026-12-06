@@ -136,3 +136,16 @@ A mobile app that makes learning for the UK theory test feel less like homework 
 - [x] Streak lost screen
 - [x] Onboarding personalisation quiz
 - [x] Deep link / native share for progress and mock pass
+
+## App Store readiness
+- [x] Privacy Policy, Terms and Support pages (Notion) linked from Settings, Premium and Sign-in
+- [x] Apple Standard EULA linked on the purchase screen
+- [x] In-app "Delete account / Delete my data" (wipes device data + Firebase mock results)
+- [x] Restore purchases in Settings
+- [x] Removed unused location / image-picker packages; export-compliance flag set
+- [ ] Publish the Notion pages to the web (Share → Publish)
+- [ ] Own bundle ID (replace app.rork.*) and real App Store ID in the "Rate the app" link
+- [ ] RevenueCat keys + `premium_lifetime` product in App Store Connect
+- [ ] Firestore rules allow users to delete their own `users/{uid}/mockResults`
+- [ ] DVSA Crown copyright licence before using official questions
+- [ ] App Store listing: screenshots, description, privacy "nutrition label", age rating

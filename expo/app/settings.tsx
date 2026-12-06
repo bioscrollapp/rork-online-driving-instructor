@@ -14,7 +14,13 @@ import {
   VolumeX,
   Headphones,
   Sparkles,
+  FileText,
+  LifeBuoy,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
 } from "lucide-react-native";
+import { reloadAppAsync } from "expo";
 import React, { useCallback, useMemo, useState } from "react";
 import {
   Alert,
@@ -30,7 +36,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
+import { PRIVACY_URL, SUPPORT_URL, TERMS_URL } from "@/constants/links";
+import { deleteAllUserData } from "@/lib/account";
+import { emailSupport, openLink } from "@/lib/links";
+import { restorePremium } from "@/lib/purchases";
 import { useAuth } from "@/providers/auth-provider";
+import { useProgress } from "@/providers/progress-provider";
 import { useSettings, AppSettings } from "@/providers/settings-provider";
 
 const APP_VERSION = "1.0.0";
@@ -249,8 +260,83 @@ export default function SettingsScreen() {
     );
   }, [signOut]);
 
-  const userLevel = 3;
-  const userTitle = "Learner Driver";
+  const { level } = useProgress();
+  const userLevel = level.level;
+  const userTitle = level.title;
+
+  const [busy, setBusy] = useState<null | "restore" | "delete">(null);
+
+  const onRestore = useCallback(async () => {
+    if (busy) return;
+    setBusy("restore");
+    try {
+      const outcome = await restorePremium();
+      if (outcome.kind === "success" && outcome.isPremium) {
+        Alert.alert("Premium restored", "Welcome back. Everything is unlocked.");
+      } else if (outcome.kind === "placeholder") {
+        Alert.alert("Purchases unavailable", "In-app purchases aren't set up in this build yet.");
+      } else if (outcome.kind === "error") {
+        Alert.alert("Restore failed", outcome.message);
+      } else {
+        Alert.alert(
+          "Nothing to restore",
+          "We couldn't find a previous Premium purchase for this Apple ID.",
+        );
+      }
+    } catch (e) {
+      Alert.alert("Restore failed", e instanceof Error ? e.message : "Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }, [busy]);
+
+  const runDelete = useCallback(async () => {
+    setBusy("delete");
+    try {
+      await deleteAllUserData(user?.id ?? null);
+      await signOut().catch((e) => console.log("[Settings] signOut after delete failed", e));
+      if (user) {
+        // Ask support to remove the sign-in record itself.
+        await emailSupport(
+          "Delete my account",
+          `Please delete my Online Driving Instructor account.\nAccount ID: ${user.id}\nEmail: ${user.email}`,
+        ).catch(() => undefined);
+      }
+      Alert.alert(
+        "Deleted",
+        "Your progress and mock results have been deleted from this device and our servers.",
+        [
+          {
+            text: "OK",
+            onPress: () => {
+              reloadAppAsync().catch(() => router.replace("/"));
+            },
+          },
+        ],
+      );
+    } catch (e) {
+      console.log("[Settings] delete failed", e);
+      Alert.alert(
+        "Couldn't delete everything",
+        "Please check your connection and try again, or email us and we'll do it for you.",
+      );
+    } finally {
+      setBusy(null);
+    }
+  }, [user, signOut]);
+
+  const onDelete = useCallback(() => {
+    Alert.alert(
+      isGuest ? "Delete all my data?" : "Delete account?",
+      isGuest
+        ? "This permanently erases your XP, streak, revision list and settings from this device."
+        : "This permanently erases your progress, mock results and account. Premium purchases stay with your Apple ID and can be restored later.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: () => void runDelete() },
+      ],
+    );
+  }, [isGuest, runDelete]);
   const userName = user?.name ?? user?.email ?? "Guest Learner";
   const initials = (user?.name ?? user?.email ?? "GL")
     .split(/[\s@]/)
@@ -336,7 +422,7 @@ export default function SettingsScreen() {
                 <View style={styles.rowText}>
                   <Text style={styles.rowTitle}>Sign in to save progress</Text>
                   <Text style={styles.rowSub} numberOfLines={2}>
-                    Optional. Sync XP, streaks and revision across devices.
+                    Optional. Back up mock results and keep Premium safe.
                   </Text>
                 </View>
                 <ChevronRight color={Colors.black} size={20} strokeWidth={2.8} />
@@ -352,7 +438,7 @@ export default function SettingsScreen() {
                       {user?.email ?? "Signed in"}
                     </Text>
                     <Text style={styles.rowSub} numberOfLines={1}>
-                      Progress is syncing across your devices.
+                      Mock test results back up to your account.
                     </Text>
                   </View>
                   <View style={styles.versionPill}>
@@ -384,6 +470,34 @@ export default function SettingsScreen() {
                 </Pressable>
               </>
             )}
+          </View>
+
+          <View style={[styles.card, { marginTop: 12 }]}>
+            <Pressable
+              onPress={onDelete}
+              disabled={busy !== null}
+              style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}
+              testID="row-delete-account"
+              accessibilityRole="button"
+              accessibilityLabel={isGuest ? "Delete my data" : "Delete account"}
+            >
+              <View style={[styles.rowIcon, { backgroundColor: "#FFD6CB" }]}>
+                <Trash2 color="#B3261E" size={20} strokeWidth={2.6} />
+              </View>
+              <View style={styles.rowText}>
+                <Text style={[styles.rowTitle, { color: "#B3261E" }]}>
+                  {busy === "delete"
+                    ? "Deleting…"
+                    : isGuest
+                      ? "Delete my data"
+                      : "Delete account"}
+                </Text>
+                <Text style={styles.rowSub} numberOfLines={2}>
+                  Permanently erase your progress{isGuest ? "" : " and account"}.
+                </Text>
+              </View>
+              <ChevronRight color={Colors.black} size={20} strokeWidth={2.8} />
+            </Pressable>
           </View>
 
           <Text style={styles.section}>ACCESSIBILITY</Text>
@@ -500,6 +614,65 @@ export default function SettingsScreen() {
                 <Text style={styles.versionTxt}>v{APP_VERSION}</Text>
               </View>
             </View>
+
+            {[
+              {
+                id: "restore",
+                title: busy === "restore" ? "Checking…" : "Restore purchases",
+                sub: "Bought Premium before? Unlock it again.",
+                icon: <RotateCcw color={Colors.black} size={20} strokeWidth={2.6} />,
+                tint: "#CDE7FF",
+                onPress: () => void onRestore(),
+              },
+              {
+                id: "privacy",
+                title: "Privacy Policy",
+                sub: "What we collect and why (not much).",
+                icon: <ShieldCheck color={Colors.black} size={20} strokeWidth={2.6} />,
+                tint: "#D8F3C2",
+                onPress: () => void openLink(PRIVACY_URL),
+              },
+              {
+                id: "terms",
+                title: "Terms & Conditions",
+                sub: "The small print.",
+                icon: <FileText color={Colors.black} size={20} strokeWidth={2.6} />,
+                tint: Colors.cream,
+                onPress: () => void openLink(TERMS_URL),
+              },
+              {
+                id: "support",
+                title: "Help & Support",
+                sub: "FAQs and how to contact us.",
+                icon: <LifeBuoy color={Colors.black} size={20} strokeWidth={2.6} />,
+                tint: "#FFE7A8",
+                onPress: () => void openLink(SUPPORT_URL),
+              },
+            ].map((r) => (
+              <Pressable
+                key={r.id}
+                onPress={r.onPress}
+                style={({ pressed }) => [
+                  styles.row,
+                  styles.rowDivider,
+                  pressed && { opacity: 0.85 },
+                ]}
+                testID={`row-${r.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={r.title}
+              >
+                <View style={[styles.rowIcon, { backgroundColor: r.tint }]}>
+                  {r.icon}
+                </View>
+                <View style={styles.rowText}>
+                  <Text style={styles.rowTitle}>{r.title}</Text>
+                  <Text style={styles.rowSub} numberOfLines={2}>
+                    {r.sub}
+                  </Text>
+                </View>
+                <ChevronRight color={Colors.black} size={20} strokeWidth={2.8} />
+              </Pressable>
+            ))}
 
             <Pressable
               onPress={onRate}
