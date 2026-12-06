@@ -16,16 +16,13 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ANNE_IMAGE, SOPHIE_IMAGE } from "@/constants/characters";
 import Colors from "@/constants/colors";
 import allQuestions from "@/constants/questions";
 import { useLevelUpModal } from "@/lib/use-level-up-modal";
 import { XP_PER_CORRECT, useProgress } from "@/providers/progress-provider";
 import { useRevision } from "@/providers/revision-provider";
 
-const SOPHIE_URL =
-  "https://r2-pub.rork.com/generated-images/eab16f78-a353-4d8f-90e5-8cf7be9db68b.png";
-const ANNE_URL =
-  "https://r2-pub.rork.com/generated-images/04c73e33-4ca1-40ad-9069-4e659ef00463.png";
 
 const SWIPE_THRESHOLD = 110;
 
@@ -390,7 +387,7 @@ export default function QuizScreen() {
           <View style={styles.doneWrap} testID="quiz-done">
             <View style={styles.doneHaloBig} />
             <Image
-              source={{ uri: SOPHIE_URL }}
+              source={SOPHIE_IMAGE}
               style={styles.doneSophie}
               resizeMode="contain"
             />
@@ -435,7 +432,7 @@ export default function QuizScreen() {
   if (!current) return null;
 
   const showAnne = answerState === "wrong";
-  const avatarUri = showAnne ? ANNE_URL : SOPHIE_URL;
+  const avatarUri = showAnne ? ANNE_IMAGE : SOPHIE_IMAGE;
 
   return (
     <View style={styles.root} testID="quiz-root">
@@ -613,7 +610,7 @@ export default function QuizScreen() {
               ]}
             />
             <Image
-              source={{ uri: avatarUri }}
+              source={avatarUri}
               style={styles.avatarImg}
               resizeMode="contain"
               testID={showAnne ? "anne-avatar" : "sophie-avatar"}

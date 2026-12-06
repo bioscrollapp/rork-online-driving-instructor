@@ -5,7 +5,6 @@ import React, { useCallback, useEffect, useMemo } from "react";
 import {
   ActivityIndicator,
   Image,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,13 +13,12 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { SOPHIE_IMAGE } from "@/constants/characters";
 import Colors from "@/constants/colors";
 import { PRIVACY_URL, TERMS_URL } from "@/constants/links";
 import { openLink } from "@/lib/links";
 import { useAuth } from "@/providers/auth-provider";
 
-const SOPHIE_URL =
-  "https://r2-pub.rork.com/generated-images/eab16f78-a353-4d8f-90e5-8cf7be9db68b.png";
 
 type Reason = "premium" | "soft" | "manual";
 
@@ -43,7 +41,7 @@ export default function SignInScreen() {
     return "manual";
   }, [rawReason]);
 
-  const { user, signIn, isSigningIn, error, clearError } = useAuth();
+  const { user, signIn, isSigningIn, error, clearError, appleAvailable, googleAvailable } = useAuth();
   const navigation = useNavigation();
 
   const goBack = useCallback(() => {
@@ -154,7 +152,7 @@ export default function SignInScreen() {
                 ]}
               />
               <Image
-                source={{ uri: SOPHIE_URL }}
+                source={SOPHIE_IMAGE}
                 style={{ width: sophieSize * 1.08, height: sophieSize * 1.08 }}
                 resizeMode="contain"
                 testID="sophie-signin"
@@ -209,6 +207,7 @@ export default function SignInScreen() {
           )}
 
           <View style={styles.btnGroup}>
+            {googleAvailable && (
             <Pressable
               onPress={onGoogle}
               disabled={isSigningIn}
@@ -230,8 +229,9 @@ export default function SignInScreen() {
                 <ActivityIndicator size="small" color={Colors.black} />
               )}
             </Pressable>
+            )}
 
-            {Platform.OS !== "android" && (
+            {appleAvailable && (
               <Pressable
                 onPress={onApple}
                 disabled={isSigningIn}
@@ -257,8 +257,17 @@ export default function SignInScreen() {
                   strokeWidth={2.4}
                   fill={Colors.warmWhite}
                 />
-                <Text style={styles.btnAppleTxt}>Continue with Apple</Text>
+                <Text style={styles.btnAppleTxt}>
+                  {isSigningIn ? "Opening Apple…" : "Continue with Apple"}
+                </Text>
               </Pressable>
+            )}
+
+            {!appleAvailable && !googleAvailable && (
+              <Text style={styles.legal} testID="signin-unavailable">
+                Sign-in isn{"\u2019"}t available on this device yet. You can keep
+                learning as a guest.
+              </Text>
             )}
           </View>
 

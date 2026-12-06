@@ -1,3 +1,11 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Platform } from "react-native";
+import {
+  getAuth,
+  initializeAuth,
+  type Auth,
+  type Persistence,
+} from "firebase/auth";
 import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app";
 import {
   initializeFirestore,
@@ -55,3 +63,33 @@ export {
   orderBy,
   limit,
 };
+
+// ---------- Auth ----------
+let auth: Auth | null = null;
+
+/**
+ * Firebase Auth with sessions kept in AsyncStorage on native, so learners
+ * stay signed in between launches.
+ */
+export function getFirebaseAuth(): Auth {
+  if (auth) return auth;
+  const a = getFirebaseApp();
+  if (Platform.OS === "web") {
+    auth = getAuth(a);
+    return auth;
+  }
+  try {
+    // The React Native build of firebase/auth exports this; the default
+    // TypeScript types don't include it, hence the require.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { getReactNativePersistence } = require("firebase/auth") as {
+      getReactNativePersistence: (storage: typeof AsyncStorage) => Persistence;
+    };
+    auth = initializeAuth(a, {
+      persistence: getReactNativePersistence(AsyncStorage),
+    });
+  } catch {
+    auth = getAuth(a);
+  }
+  return auth;
+}

@@ -27,6 +27,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ANNE_IMAGE, SOPHIE_IMAGE } from "@/constants/characters";
 import Colors from "@/constants/colors";
 import questions, { type QuizQuestion } from "@/constants/questions";
 import { shareProgress } from "@/lib/share";
@@ -34,10 +35,6 @@ import { useLevelUpModal } from "@/lib/use-level-up-modal";
 import { useProgress } from "@/providers/progress-provider";
 import { useRevision } from "@/providers/revision-provider";
 
-const ANNE_URL =
-  "https://r2-pub.rork.com/generated-images/04c73e33-4ca1-40ad-9069-4e659ef00463.png";
-const SOPHIE_URL =
-  "https://r2-pub.rork.com/generated-images/eab16f78-a353-4d8f-90e5-8cf7be9db68b.png";
 
 const TARGET_LEN = 50;
 const PASS_MARK = 43;
@@ -315,7 +312,7 @@ export default function MockScreen() {
               <View style={styles.anneHaloOuter} />
               <View style={styles.anneHaloInner} />
               <Image
-                source={{ uri: ANNE_URL }}
+                source={ANNE_IMAGE}
                 style={styles.anneImg}
                 resizeMode="contain"
                 testID="anne-avatar"
@@ -660,7 +657,7 @@ export default function MockScreen() {
           <View style={styles.scoreCard}>
             <View style={styles.scoreLeft}>
               <Image
-                source={{ uri: passed ? SOPHIE_URL : ANNE_URL }}
+                source={passed ? SOPHIE_IMAGE : ANNE_IMAGE}
                 style={styles.scoreAvatar}
                 resizeMode="contain"
               />

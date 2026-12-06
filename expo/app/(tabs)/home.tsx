@@ -26,14 +26,13 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { SOPHIE_IMAGE } from "@/constants/characters";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/providers/auth-provider";
 import { usePersonalisation } from "@/providers/personalisation-provider";
 import { useProgress } from "@/providers/progress-provider";
 import { useRevision } from "@/providers/revision-provider";
 
-const SOPHIE_URL =
-  "https://r2-pub.rork.com/generated-images/eab16f78-a353-4d8f-90e5-8cf7be9db68b.png";
 
 type CardVariant = "yellow" | "black";
 
@@ -217,7 +216,7 @@ export default function HomeScreen() {
                 ]}
               />
               <Image
-                source={{ uri: SOPHIE_URL }}
+                source={SOPHIE_IMAGE}
                 style={{ width: sophieSize * 1.08, height: sophieSize * 1.08 }}
                 resizeMode="contain"
                 testID="sophie-avatar"

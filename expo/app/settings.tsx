@@ -37,8 +37,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Colors from "@/constants/colors";
 import { PRIVACY_URL, SUPPORT_URL, TERMS_URL } from "@/constants/links";
-import { deleteAllUserData } from "@/lib/account";
-import { emailSupport, openLink } from "@/lib/links";
+import { clearLocalData, deleteCloudData } from "@/lib/account";
+import { openLink } from "@/lib/links";
 import { restorePremium } from "@/lib/purchases";
 import { useAuth } from "@/providers/auth-provider";
 import { useProgress } from "@/providers/progress-provider";
@@ -169,7 +169,7 @@ function TimePickerModal({
 
 export default function SettingsScreen() {
   const { settings, update } = useSettings();
-  const { user, isGuest, signOut } = useAuth();
+  const { user, isGuest, signOut, deleteAccount } = useAuth();
   const [pickerOpen, setPickerOpen] = useState<boolean>(false);
   const navigation = useNavigation();
 
@@ -293,18 +293,17 @@ export default function SettingsScreen() {
   const runDelete = useCallback(async () => {
     setBusy("delete");
     try {
-      await deleteAllUserData(user?.id ?? null);
-      await signOut().catch((e) => console.log("[Settings] signOut after delete failed", e));
+      // Cloud data first (needs the signed-in session), then the account
+      // itself (Apple asks to confirm once more), then this device.
       if (user) {
-        // Ask support to remove the sign-in record itself.
-        await emailSupport(
-          "Delete my account",
-          `Please delete my Online Driving Instructor account.\nAccount ID: ${user.id}\nEmail: ${user.email}`,
-        ).catch(() => undefined);
+        await deleteCloudData(user.id);
+        await deleteAccount();
       }
+      await clearLocalData();
+      await signOut().catch(() => undefined);
       Alert.alert(
         "Deleted",
-        "Your progress and mock results have been deleted from this device and our servers.",
+        "Your account, progress and mock results have been permanently deleted.",
         [
           {
             text: "OK",
@@ -323,7 +322,7 @@ export default function SettingsScreen() {
     } finally {
       setBusy(null);
     }
-  }, [user, signOut]);
+  }, [user, signOut, deleteAccount]);
 
   const onDelete = useCallback(() => {
     Alert.alert(

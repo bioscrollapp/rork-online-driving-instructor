@@ -14,10 +14,9 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { SOPHIE_IMAGE } from "@/constants/characters";
 import Colors from "@/constants/colors";
 
-const SOPHIE_URL =
-  "https://r2-pub.rork.com/generated-images/eab16f78-a353-4d8f-90e5-8cf7be9db68b.png";
 
 type ConfettiBit = {
   id: number;
@@ -254,7 +253,7 @@ export default function LevelUpScreen() {
             ]}
           >
             <Image
-              source={{ uri: SOPHIE_URL }}
+              source={SOPHIE_IMAGE}
               style={styles.sophieImg}
               resizeMode="contain"
               testID="sophie-celebrate"

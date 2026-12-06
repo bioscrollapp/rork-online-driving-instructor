@@ -25,6 +25,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { SOPHIE_IMAGE } from "@/constants/characters";
 import Colors from "@/constants/colors";
 import { useAuth } from "@/providers/auth-provider";
 import {
@@ -35,8 +36,6 @@ import {
 import { APPLE_EULA_URL, PRIVACY_URL, TERMS_URL } from "@/constants/links";
 import { openLink } from "@/lib/links";
 
-const SOPHIE_URL =
-  "https://r2-pub.rork.com/generated-images/eab16f78-a353-4d8f-90e5-8cf7be9db68b.png";
 
 type PlanFeature = {
   label: string;
@@ -194,7 +193,7 @@ export default function PremiumScreen() {
                 ]}
               />
               <Image
-                source={{ uri: SOPHIE_URL }}
+                source={SOPHIE_IMAGE}
                 style={{
                   width: sophieSize * 1.08,
                   height: sophieSize * 1.08,

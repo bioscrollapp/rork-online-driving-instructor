@@ -18,14 +18,11 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ANNE_IMAGE, SOPHIE_IMAGE } from "@/constants/characters";
 import Colors from "@/constants/colors";
 import questions, { type QuizQuestion } from "@/constants/questions";
 import { useRevision } from "@/providers/revision-provider";
 
-const SOPHIE_URL =
-  "https://r2-pub.rork.com/generated-images/eab16f78-a353-4d8f-90e5-8cf7be9db68b.png";
-const ANNE_URL =
-  "https://r2-pub.rork.com/generated-images/04c73e33-4ca1-40ad-9069-4e659ef00463.png";
 
 const CATEGORY_ACCENTS: Record<string, { bg: string; fg: string }> = {
   "Road signs": { bg: "#FFE9DB", fg: "#8A4B2A" },
@@ -141,7 +138,7 @@ export default function RevisionScreen() {
             <View style={styles.anneBubbleTail} />
           </View>
           <Image
-            source={{ uri: ANNE_URL }}
+            source={ANNE_IMAGE}
             style={styles.anneImg}
             resizeMode="contain"
           />
@@ -245,7 +242,7 @@ function EmptyState() {
     <View style={styles.emptyWrap} testID="revision-empty">
       <View style={styles.emptyHalo} />
       <Image
-        source={{ uri: SOPHIE_URL }}
+        source={SOPHIE_IMAGE}
         style={styles.emptySophie}
         resizeMode="contain"
       />

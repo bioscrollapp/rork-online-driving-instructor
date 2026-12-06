@@ -144,8 +144,16 @@ A mobile app that makes learning for the UK theory test feel less like homework 
 - [x] Restore purchases in Settings
 - [x] Removed unused location / image-picker packages; export-compliance flag set
 - [ ] Publish the Notion pages to the web (Share → Publish)
-- [ ] Own bundle ID (replace app.rork.*) and real App Store ID in the "Rate the app" link
+- [x] Own bundle ID: com.onlinedrivinginstructor.app
+- [ ] Real App Store ID in the "Rate the app" link
 - [ ] RevenueCat keys + `premium_lifetime` product in App Store Connect
 - [ ] Firestore rules allow users to delete their own `users/{uid}/mockResults`
 - [ ] DVSA Crown copyright licence before using official questions
 - [ ] App Store listing: screenshots, description, privacy "nutrition label", age rating
+
+## Moved off Rork
+- [x] Character images bundled in the app (no Rork image host)
+- [x] Plain Expo tooling + EAS build profiles (see SETUP.md)
+- [x] Sign-in rebuilt on Firebase Auth with native Sign in with Apple; account deletion revokes the Apple token
+- [ ] Enable Apple provider in Firebase Auth + publish firestore.rules
+- [ ] Google sign-in (optional, later)

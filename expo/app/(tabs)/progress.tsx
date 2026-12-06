@@ -24,14 +24,13 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { SOPHIE_IMAGE } from "@/constants/characters";
 import Colors from "@/constants/colors";
 import { calcLevel } from "@/lib/levels";
 import { shareProgress } from "@/lib/share";
 import { dayKey, useProgress } from "@/providers/progress-provider";
 import { useRevision } from "@/providers/revision-provider";
 
-const SOPHIE_URL =
-  "https://r2-pub.rork.com/generated-images/eab16f78-a353-4d8f-90e5-8cf7be9db68b.png";
 
 type CategoryStat = { name: string; correct: number; total: number };
 
@@ -197,7 +196,7 @@ export default function ProgressScreen() {
             <View style={styles.sophieWrap}>
               <View style={styles.sophieHalo} />
               <Image
-                source={{ uri: SOPHIE_URL }}
+                source={SOPHIE_IMAGE}
                 style={styles.sophieImg}
                 resizeMode="contain"
                 testID="sophie-avatar"

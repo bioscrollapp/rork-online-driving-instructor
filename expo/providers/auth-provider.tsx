@@ -1,21 +1,27 @@
 import createContextHook from "@nkzw/create-context-hook";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as Linking from "expo-linking";
-import * as SecureStore from "expo-secure-store";
-import * as WebBrowser from "expo-web-browser";
-import { useCallback, useEffect, useRef, useState } from "react";
+import * as AppleAuthentication from "expo-apple-authentication";
+import * as Crypto from "expo-crypto";
+import {
+  OAuthProvider,
+  deleteUser,
+  onAuthStateChanged,
+  reauthenticateWithCredential,
+  revokeAccessToken,
+  signInWithCredential,
+  signInWithPopup,
+  signOut as firebaseSignOut,
+  type User as FirebaseUser,
+} from "firebase/auth";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Platform } from "react-native";
+import { getFirebaseAuth } from "@/lib/firebase";
 
-const AUTH_URL = process.env.EXPO_PUBLIC_RORK_AUTH_URL ?? "";
-const APP_KEY = process.env.EXPO_PUBLIC_RORK_APP_KEY ?? "";
-const PROJECT_ID = process.env.EXPO_PUBLIC_PROJECT_ID ?? "";
-
-const SESSION_COUNT_KEY = "todi.auth.sessionCount.v1";
-const PROMPT_DISMISSED_KEY = "todi.auth.softPromptDismissed.v1";
-const ACCESS_TOKEN_KEY = "todi.auth.access_token";
-const REFRESH_TOKEN_KEY = "todi.auth.refresh_token";
-
-const SOFT_PROMPT_THRESHOLD = 3;
+/**
+ * Optional sign-in, backed by Firebase Auth.
+ * iOS uses native "Sign in with Apple"; web uses Firebase's Apple popup.
+ * Learners can use the whole free app as guests.
+ */
 
 export type AuthUser = {
   id: string;
@@ -27,105 +33,59 @@ export type AuthUser = {
 
 export type AuthProvider_t = "google" | "apple";
 
-type StoredTokens = {
-  access_token: string;
-  refresh_token: string;
-  user: AuthUser;
-};
+const SESSION_COUNT_KEY = "todi.auth.sessionCount.v1";
+const PROMPT_DISMISSED_KEY = "todi.auth.softPromptDismissed.v1";
+const SOFT_PROMPT_THRESHOLD = 3;
 
-function generateCodeVerifier(): string {
-  const bytes = new Uint8Array(32);
-  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < bytes.length; i++) {
-      bytes[i] = Math.floor(Math.random() * 256);
-    }
-  }
-  let str = "";
-  for (let i = 0; i < bytes.length; i++) str += String.fromCharCode(bytes[i]);
-  return btoa(str)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+function toAuthUser(u: FirebaseUser): AuthUser {
+  const providerId = u.providerData[0]?.providerId;
+  return {
+    id: u.uid,
+    email: u.email ?? "",
+    name: u.displayName ?? undefined,
+    picture: u.photoURL ?? undefined,
+    provider:
+      providerId === "apple.com"
+        ? "apple"
+        : providerId === "google.com"
+          ? "google"
+          : undefined,
+  };
 }
 
-async function generateCodeChallenge(verifier: string): Promise<string> {
-  try {
-    const data = new TextEncoder().encode(verifier);
-    const hash = await crypto.subtle.digest("SHA-256", data);
-    let str = "";
-    const arr = new Uint8Array(hash);
-    for (let i = 0; i < arr.length; i++) str += String.fromCharCode(arr[i]);
-    return btoa(str)
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_")
-      .replace(/=+$/, "");
-  } catch (e) {
-    console.log("[Auth] code challenge fallback", e);
-    return verifier;
-  }
+function randomNonce(): string {
+  const bytes = Crypto.getRandomBytes(32);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function userFromToken(token: string): AuthUser | null {
-  try {
-    const parts = token.split(".");
-    if (parts.length !== 3) return null;
-    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const payload = JSON.parse(atob(base64)) as {
-      sub?: string;
-      email?: string;
-      name?: string;
-      picture?: string;
-      exp?: number;
-      provider?: "google" | "apple";
-    };
-    if (payload.exp && payload.exp * 1000 < Date.now()) return null;
-    return {
-      id: payload.sub ?? "",
-      email: payload.email ?? "",
-      name: payload.name,
-      picture: payload.picture,
-      provider: payload.provider,
-    };
-  } catch {
-    return null;
-  }
+/** Native Apple sign-in sheet; returns what Firebase needs. */
+async function appleNativeCredential() {
+  const rawNonce = randomNonce();
+  const hashedNonce = await Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    rawNonce,
+  );
+  const apple = await AppleAuthentication.signInAsync({
+    requestedScopes: [
+      AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+      AppleAuthentication.AppleAuthenticationScope.EMAIL,
+    ],
+    nonce: hashedNonce,
+  });
+  if (!apple.identityToken) throw new Error("Apple didn't return a token.");
+  const credential = new OAuthProvider("apple.com").credential({
+    idToken: apple.identityToken,
+    rawNonce,
+  });
+  const fullName = [apple.fullName?.givenName, apple.fullName?.familyName]
+    .filter(Boolean)
+    .join(" ");
+  return { credential, authorizationCode: apple.authorizationCode, fullName };
 }
 
-async function setSecure(key: string, value: string): Promise<void> {
-  if (Platform.OS === "web") {
-    try {
-      window.localStorage.setItem(key, value);
-    } catch (e) {
-      console.log("[Auth] localStorage set failed", e);
-    }
-    return;
-  }
-  await SecureStore.setItemAsync(key, value);
-}
-
-async function getSecure(key: string): Promise<string | null> {
-  if (Platform.OS === "web") {
-    try {
-      return window.localStorage.getItem(key);
-    } catch {
-      return null;
-    }
-  }
-  return await SecureStore.getItemAsync(key);
-}
-
-async function deleteSecure(key: string): Promise<void> {
-  if (Platform.OS === "web") {
-    try {
-      window.localStorage.removeItem(key);
-    } catch {
-      // noop
-    }
-    return;
-  }
-  await SecureStore.deleteItemAsync(key);
+function isCancel(e: unknown): boolean {
+  const code = (e as { code?: string } | null)?.code ?? "";
+  return code === "ERR_REQUEST_CANCELED" || code === "auth/popup-closed-by-user";
 }
 
 export const [AuthProvider, useAuth] = createContextHook(() => {
@@ -133,230 +93,65 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-
   const [sessionCount, setSessionCount] = useState<number>(0);
   const [promptDismissed, setPromptDismissed] = useState<boolean>(false);
-
-  const codeVerifierRef = useRef<string | null>(null);
-  const initRef = useRef<boolean>(false);
-
-  const exchangeCode = useCallback(async (code: string) => {
-    const verifier = codeVerifierRef.current;
-    if (!verifier) return;
-    codeVerifierRef.current = null;
-
-    try {
-      const response = await fetch(`${AUTH_URL}/oauth/token`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          app_key: APP_KEY,
-          code,
-          code_verifier: verifier,
-        }),
-      });
-
-      if (!response.ok) {
-        const body = (await response
-          .json()
-          .catch(() => ({}))) as { error?: string };
-        const message =
-          body.error ?? `Token exchange failed (${response.status})`;
-        console.log("[Auth] token exchange failed", response.status, body);
-        setError(message);
-        return;
-      }
-
-      const data = (await response.json()) as StoredTokens;
-      await setSecure(ACCESS_TOKEN_KEY, data.access_token);
-      await setSecure(REFRESH_TOKEN_KEY, data.refresh_token);
-      setUser(data.user);
-      console.log("[Auth] signed in", data.user.email);
-    } catch (e) {
-      console.log("[Auth] exchange error", e);
-      setError(e instanceof Error ? e.message : "Sign in failed");
-    }
-  }, []);
-
-  const signOut = useCallback(async () => {
-    console.log("[Auth] signOut");
-    await deleteSecure(ACCESS_TOKEN_KEY);
-    await deleteSecure(REFRESH_TOKEN_KEY);
-    setUser(null);
-  }, []);
-
-  const refreshToken = useCallback(async () => {
-    const stored = await getSecure(REFRESH_TOKEN_KEY);
-    if (!stored) {
-      setUser(null);
-      return;
-    }
-    try {
-      const response = await fetch(`${AUTH_URL}/oauth/refresh`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ app_key: APP_KEY, refresh_token: stored }),
-      });
-      if (!response.ok) {
-        await signOut();
-        return;
-      }
-      const data = (await response.json()) as { access_token: string };
-      await setSecure(ACCESS_TOKEN_KEY, data.access_token);
-      const decoded = userFromToken(data.access_token);
-      if (decoded) setUser(decoded);
-    } catch (e) {
-      console.log("[Auth] refresh failed", e);
-      await signOut();
-    }
-  }, [signOut]);
+  const [appleAvailable, setAppleAvailable] = useState<boolean>(
+    Platform.OS === "web",
+  );
 
   useEffect(() => {
-    if (initRef.current) return;
-    initRef.current = true;
+    const auth = getFirebaseAuth();
+    const unsub = onAuthStateChanged(auth, (u) => {
+      setUser(u ? toAuthUser(u) : null);
+      setIsLoading(false);
+    });
+    if (Platform.OS === "ios") {
+      AppleAuthentication.isAvailableAsync()
+        .then(setAppleAvailable)
+        .catch(() => setAppleAvailable(false));
+    }
+    return unsub;
+  }, []);
 
+  // Count app launches for the gentle "sign in to back up" prompt.
+  useEffect(() => {
     (async () => {
       try {
-        const [tokensRaw, countRaw, dismissedRaw] = await Promise.all([
-          getSecure(ACCESS_TOKEN_KEY),
+        const [countRaw, dismissedRaw] = await Promise.all([
           AsyncStorage.getItem(SESSION_COUNT_KEY),
           AsyncStorage.getItem(PROMPT_DISMISSED_KEY),
         ]);
-
-        const parsedCount = countRaw ? parseInt(countRaw, 10) : 0;
-        const safeCount = Number.isFinite(parsedCount) ? parsedCount : 0;
-        const nextCount = safeCount + 1;
-        setSessionCount(nextCount);
-        AsyncStorage.setItem(SESSION_COUNT_KEY, String(nextCount)).catch(
-          (e) => {
-            console.log("[Auth] session persist failed", e);
-          }
-        );
+        const parsed = countRaw ? parseInt(countRaw, 10) : 0;
+        const next = (Number.isFinite(parsed) ? parsed : 0) + 1;
+        setSessionCount(next);
         setPromptDismissed(dismissedRaw === "1");
-
-        if (tokensRaw) {
-          const decoded = userFromToken(tokensRaw);
-          if (decoded) {
-            setUser(decoded);
-          } else {
-            await refreshToken();
-          }
-        } else {
-          const refreshStored = await getSecure(REFRESH_TOKEN_KEY);
-          if (refreshStored) await refreshToken();
-        }
+        await AsyncStorage.setItem(SESSION_COUNT_KEY, String(next));
       } catch (e) {
-        console.log("[Auth] init failed", e);
-      } finally {
-        setIsLoading(false);
+        console.log("[Auth] session count failed", e);
       }
     })();
-  }, [refreshToken]);
-
-  useEffect(() => {
-    const sub = Linking.addEventListener("url", (event) => {
-      try {
-        const url = new URL(event.url);
-        if (url.pathname === "/auth/callback") {
-          const code = url.searchParams.get("code");
-          if (code) {
-            exchangeCode(code).catch((e) => {
-              console.log("[Auth] deeplink exchange failed", e);
-            });
-          }
-        }
-      } catch (e) {
-        console.log("[Auth] deeplink parse failed", e);
-      }
-    });
-    return () => sub.remove();
-  }, [exchangeCode]);
+  }, []);
 
   const signIn = useCallback(
     async (provider: AuthProvider_t): Promise<boolean> => {
-      if (!AUTH_URL || !APP_KEY) {
-        setError("Auth is not configured.");
+      setError(null);
+      if (provider !== "apple") {
+        setError("Google sign-in is coming soon. Please use Apple for now.");
         return false;
       }
       setIsSigningIn(true);
-      setError(null);
       try {
-        const verifier = generateCodeVerifier();
-        const challenge = await generateCodeChallenge(verifier);
-        codeVerifierRef.current = verifier;
-
-        const isWeb = Platform.OS === "web";
-        const env = isWeb ? "preview" : "native";
-
-        const response = await fetch(`${AUTH_URL}/oauth/initiate`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            app_key: APP_KEY,
-            provider,
-            code_challenge: challenge,
-            target: "rn",
-            env,
-          }),
-        });
-
-        if (!response.ok) {
-          codeVerifierRef.current = null;
-          const body = (await response
-            .json()
-            .catch(() => ({}))) as { error?: string };
-          const message =
-            body.error ?? `Sign in failed (${response.status})`;
-          setError(message);
-          return false;
-        }
-
-        const { auth_url } = (await response.json()) as { auth_url: string };
-
-        if (isWeb && typeof window !== "undefined") {
-          const popup = window.open(
-            auth_url,
-            "_blank",
-            "width=500,height=650"
-          );
-          await new Promise<void>((resolve) => {
-            const onMessage = (ev: MessageEvent) => {
-              const data = ev.data as
-                | { type?: string; code?: string }
-                | undefined;
-              if (data?.type !== "rork_auth_callback") return;
-              window.removeEventListener("message", onMessage);
-              clearInterval(pollTimer);
-              if (data.code) {
-                exchangeCode(data.code).then(resolve, () => resolve());
-              } else {
-                resolve();
-              }
-            };
-            window.addEventListener("message", onMessage);
-            const pollTimer = setInterval(() => {
-              if (popup?.closed) {
-                clearInterval(pollTimer);
-                window.removeEventListener("message", onMessage);
-                codeVerifierRef.current = null;
-                resolve();
-              }
-            }, 500);
-          });
+        const auth = getFirebaseAuth();
+        if (Platform.OS === "web") {
+          await signInWithPopup(auth, new OAuthProvider("apple.com"));
         } else {
-          const result = await WebBrowser.openAuthSessionAsync(
-            auth_url,
-            `rork-${PROJECT_ID}://auth/callback`
-          );
-          if (result.type === "success") {
-            const url = new URL(result.url);
-            const code = url.searchParams.get("code");
-            if (code) await exchangeCode(code);
-          }
+          const { credential } = await appleNativeCredential();
+          await signInWithCredential(auth, credential);
         }
-
+        console.log("[Auth] signed in");
         return true;
       } catch (e) {
+        if (isCancel(e)) return false;
         console.log("[Auth] signIn failed", e);
         setError(e instanceof Error ? e.message : "Sign in failed");
         return false;
@@ -364,15 +159,40 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
         setIsSigningIn(false);
       }
     },
-    [exchangeCode]
+    [],
   );
 
+  const signOut = useCallback(async () => {
+    console.log("[Auth] signOut");
+    await firebaseSignOut(getFirebaseAuth());
+  }, []);
+
+  /**
+   * Permanently deletes the Firebase account. For Apple users this asks
+   * Apple to confirm once more, then revokes the app's Apple token, as
+   * Apple's App Store rules require.
+   */
+  const deleteAccount = useCallback(async () => {
+    const auth = getFirebaseAuth();
+    const current = auth.currentUser;
+    if (!current) return;
+    const isApple = current.providerData.some((p) => p.providerId === "apple.com");
+    if (isApple && Platform.OS === "ios") {
+      const { credential, authorizationCode } = await appleNativeCredential();
+      await reauthenticateWithCredential(current, credential);
+      if (authorizationCode) {
+        await revokeAccessToken(auth, authorizationCode).catch((e) =>
+          console.log("[Auth] apple token revoke failed", e),
+        );
+      }
+    }
+    await deleteUser(current);
+    console.log("[Auth] account deleted");
+  }, []);
+
   const dismissSoftPrompt = useCallback(() => {
-    console.log("[Auth] soft prompt dismissed");
     setPromptDismissed(true);
-    AsyncStorage.setItem(PROMPT_DISMISSED_KEY, "1").catch((e) => {
-      console.log("[Auth] dismiss persist failed", e);
-    });
+    AsyncStorage.setItem(PROMPT_DISMISSED_KEY, "1").catch(() => {});
   }, []);
 
   const resetSoftPrompt = useCallback(() => {
@@ -386,18 +206,39 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
   const showSoftPrompt =
     isGuest && !promptDismissed && sessionCount >= SOFT_PROMPT_THRESHOLD;
 
-  return {
-    user,
-    isGuest,
-    isLoading,
-    isSigningIn,
-    error,
-    sessionCount,
-    showSoftPrompt,
-    signIn,
-    signOut,
-    dismissSoftPrompt,
-    resetSoftPrompt,
-    clearError,
-  };
+  return useMemo(
+    () => ({
+      user,
+      isGuest,
+      isLoading,
+      isSigningIn,
+      error,
+      sessionCount,
+      showSoftPrompt,
+      appleAvailable,
+      googleAvailable: false,
+      signIn,
+      signOut,
+      deleteAccount,
+      dismissSoftPrompt,
+      resetSoftPrompt,
+      clearError,
+    }),
+    [
+      user,
+      isGuest,
+      isLoading,
+      isSigningIn,
+      error,
+      sessionCount,
+      showSoftPrompt,
+      appleAvailable,
+      signIn,
+      signOut,
+      deleteAccount,
+      dismissSoftPrompt,
+      resetSoftPrompt,
+      clearError,
+    ],
+  );
 });

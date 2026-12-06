@@ -15,12 +15,9 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ANNE_IMAGE, SOPHIE_IMAGE } from "@/constants/characters";
 import Colors from "@/constants/colors";
 
-const SOPHIE_URL =
-  "https://r2-pub.rork.com/generated-images/eab16f78-a353-4d8f-90e5-8cf7be9db68b.png";
-const ANNE_URL =
-  "https://r2-pub.rork.com/generated-images/04c73e33-4ca1-40ad-9069-4e659ef00463.png";
 
 type SlideId = "sophie" | "anne" | "rewards";
 
@@ -229,7 +226,7 @@ function SophieHero({ size }: { size: number }) {
         />
       </View>
       <Image
-        source={{ uri: SOPHIE_URL }}
+        source={SOPHIE_IMAGE}
         style={{ width: size * 1.1, height: size * 1.1 }}
         resizeMode="contain"
         testID="sophie-image"
@@ -252,7 +249,7 @@ function AnneHero({ size }: { size: number }) {
         ]}
       />
       <Image
-        source={{ uri: ANNE_URL }}
+        source={ANNE_IMAGE}
         style={{ width: size * 1.05, height: size * 1.05 }}
         resizeMode="contain"
         testID="anne-image"
