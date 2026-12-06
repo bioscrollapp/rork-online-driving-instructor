@@ -4,7 +4,8 @@ import Purchases, {
   type PurchasesPackage,
 } from "react-native-purchases";
 
-export const PREMIUM_ENTITLEMENT_ID = "premium" as const;
+// Must match the entitlement identifier in the RevenueCat dashboard.
+export const PREMIUM_ENTITLEMENT_ID = "The Online Driving Instructor Pro" as const;
 export const PREMIUM_PRODUCT_ID = "premium_lifetime" as const;
 
 const PLACEHOLDER_TEST_KEY = "test_PLACEHOLDER_REVENUECAT_TEST_KEY";
