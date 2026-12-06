@@ -7,7 +7,7 @@
     "base": {
       "env": {
         "EXPO_PUBLIC_REVENUECAT_TEST_API_KEY": "test_ZGTdJBoQtMXmxazjFEwmQDSgElq",
-        "EXPO_PUBLIC_REVENUECAT_IOS_API_KEY": "appl_PLACEHOLDER_REVENUECAT_IOS_KEY"
+        "EXPO_PUBLIC_REVENUECAT_IOS_API_KEY": "appl_NkQbLBEWIqdIXqlWmvSGDXbOKpr"
       }
     },
     "development": {
